@@ -236,10 +236,17 @@ Apache-2.0. Tests exercise API/evaluator safety and semantics, cache freshness,
 independent instances, shared YAML keys, native rendered buffers/extmarks, Unicode
 cell widths, paging, reference views, row opening and source preservation.
 
+Run from the plugin checkout after the README's development dependencies are set
+up. `scripts/runtime_init.lua` adds this plugin and `OBSIDIAN_NVIM_PATH` (or
+`deps/obsidian.nvim`) to Neovim's runtime path; expose Penlight through `LUA_PATH`.
+
 ```sh
-BASES_BENCH_ROOT=/external/scratch nvim --headless --clean --noplugin -l scripts/benchmark_bases.lua
-BASES_BENCH_COLD=1 BASES_BENCH_ROOT=/external/scratch nvim --headless --clean --noplugin -l scripts/benchmark_bases.lua
+BASES_BENCH_ROOT=/external/scratch nvim --headless --clean --noplugin -u scripts/runtime_init.lua -l scripts/benchmark_bases.lua
+BASES_BENCH_COLD=1 BASES_BENCH_ROOT=/external/scratch nvim --headless --clean --noplugin -u scripts/runtime_init.lua -l scripts/benchmark_bases.lua
 ```
+
+Set `BASES_BENCH_SMOKE=1` with either command to check the actual entrypoint on
+10 synthetic notes; smoke timings are not performance evidence.
 
 Warm runs use a ready in-memory cache, three warmups and 20 measured repetitions
 at 1k/10k/50k/100k notes. They measure the full API, an equivalent plain Lua baseline,

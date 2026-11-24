@@ -60,8 +60,9 @@ resource limits, freshness behavior, performance methodology and first-version g
 MiniTest, StyLua, Selene, typos and EmmyLua are development-only dependencies.
 Tests need an obsidian.nvim source checkout (including its runtime types), MiniTest
 at `deps/mini.test` and pinned Penlight at `deps/penlight` or normal Lua paths.
-Set `OBSIDIAN_NVIM_PATH` to the dependency checkout; symlink that checkout at
-`deps/obsidian.nvim` for static analysis. `make test`, `make lint`, `make types` and
+Set `OBSIDIAN_NVIM_PATH` to the dependency checkout, or use the runtime fallback
+`deps/obsidian.nvim`. Keep that symlink for static analysis and the independent
+child-process fallback regression. `make test`, `make lint`, `make types` and
 `make style` are explicit checks; no automatic Git hooks are installed. Synthetic
 fixtures and build output belong outside a live vault. Benchmark output is not a
 speed guarantee; queries remain synchronous and can block the editor.

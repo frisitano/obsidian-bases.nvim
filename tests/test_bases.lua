@@ -209,12 +209,17 @@ end
 
 T["independent instances require their own events and startup validation"] = function()
   local a, b = MiniTest.new_child_neovim(), MiniTest.new_child_neovim()
+  local previous_path = vim.env.OBSIDIAN_NVIM_PATH
+  vim.env.OBSIDIAN_NVIM_PATH = nil
   local path = tostring(dir / "Shared.md")
   helpers.write("---\nstatus: active\n---\n", path)
   local ok, err = pcall(function()
     for _, child in ipairs { a, b } do
       child.start { "--headless", "-u", "NONE" }
-      child.lua("vim.opt.rtp:append(...); vim.opt.rtp:append(vim.env.OBSIDIAN_NVIM_PATH)", { vim.uv.cwd() })
+      child.lua(
+        [[vim.opt.rtp:append(...); vim.opt.rtp:append(vim.env.OBSIDIAN_NVIM_PATH or "deps/obsidian.nvim")]],
+        { vim.uv.cwd() }
+      )
       child.lua(
         [[Obsidian = { dir = require("obsidian.path").new(...), opts = {} }
         require("obsidian.cache").setup { enabled = true, backend = "memory" }]],
@@ -232,6 +237,7 @@ T["independent instances require their own events and startup validation"] = fun
     helpers.child_wait(b, 'return require("obsidian.cache").is_ready()', { desc = "replacement cache validation" })
     eq("done", b.lua('return require("obsidian.cache").notes.get(...).properties.status', { path }))
   end)
+  vim.env.OBSIDIAN_NVIM_PATH = previous_path
   a.stop()
   b.stop()
   assert(ok, err)

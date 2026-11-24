@@ -1,9 +1,10 @@
--- Run from repository root: nvim --headless --clean --noplugin -l scripts/benchmark_bases.lua
+-- Run from repository root: nvim --headless --clean --noplugin -u scripts/runtime_init.lua -l scripts/benchmark_bases.lua
 -- Penlight must be on package.path. Output is JSON, one record per size.
 vim.opt.rtp:append(vim.uv.cwd())
 local cache = require "obsidian.cache"
 local bases = require "obsidian_bases"
 local data = require "pl.data"
+local smoke = vim.env.BASES_BENCH_SMOKE == "1"
 local root = assert(vim.env.BASES_BENCH_ROOT, "Set BASES_BENCH_ROOT to an external scratch directory")
 vim.fn.mkdir(root, "p")
 local function time(fn)
@@ -48,7 +49,7 @@ local function run(d)
   return result
 end
 if vim.env.BASES_BENCH_COLD then
-  for _, n in ipairs { 1000, 10000, 50000 } do
+  for _, n in ipairs(smoke and { 10 } or { 1000, 10000, 50000 }) do
     local vault = root .. "/cold-" .. n
     vim.fn.mkdir(vault, "p")
     local generate_ms = time(function()
@@ -82,12 +83,13 @@ print(vim.json.encode {
   runtime = vim.version(),
   jit = jit.version,
   seed = 95,
+  smoke = smoke,
   repetitions = 20,
   warmups = 3,
   fixture = "deterministic i%3 status, i%5 type; no live vault input",
   memory_unit = "Lua heap KiB",
 })
-for _, n in ipairs { 1000, 10000, 50000, 100000 } do
+for _, n in ipairs(smoke and { 10 } or { 1000, 10000, 50000, 100000 }) do
   local vault = root .. "/warm-" .. n
   vim.fn.mkdir(vault, "p")
   Obsidian = { dir = require("obsidian.path").new(vault), opts = {} }
