@@ -374,4 +374,33 @@ T["query diagnostics remain literal single-line text in Markdown output"] = func
   assert(ok, err)
 end
 
+T["workspace changes cannot redirect a snapshot row into another vault"] = function()
+  note()
+  viewer = render.open(source, { renderer = "plain" })
+  local row
+  for candidate, path in pairs(render.metadata(viewer).rows) do
+    if path == "A.md" then
+      row = candidate
+      break
+    end
+  end
+  assert(row, "expected A.md in the original vault snapshot")
+  local before = content(viewer)
+  local other = Path.temp { suffix = "-other-bases-vault" }
+  other:mkdir { parents = true }
+  h.write("---\ntype: task\ntitle: Other vault\n---\n", other / "A.md")
+  local ok, err = pcall(function()
+    Obsidian.dir = other
+    cache.setup { enabled = true, backend = "memory" }
+    h.wait(cache.is_ready, { desc = "other vault cache" })
+    render.refresh(viewer, true)
+    eq(before, content(viewer))
+    vim.api.nvim_win_set_cursor(0, { row, 0 })
+    render.open_row(viewer)
+    eq(tostring(dir / "A.md"), vim.api.nvim_buf_get_name(0))
+  end)
+  vim.fn.delete(tostring(other), "rf")
+  assert(ok, err)
+end
+
 return T

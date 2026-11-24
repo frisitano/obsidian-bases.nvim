@@ -47,7 +47,8 @@ saved views, ]b/[b page, r refreshes and q returns to source. `require("obsidian
 link targets. `vim.b[bufnr].document_source` maps preserved document lines back to
 the source buffer for independent preview integrations. Normal buffer movement,
 selection and copying remain available. Generated links are navigation metadata,
-not authored backlinks. Paths opened by the viewer stay inside the vault.
+not authored backlinks. Paths opened by the viewer stay inside its captured vault. A view remains bound
+to that vault; reopen after switching workspace to query another vault.
 
 `require("obsidian_bases").parse/query` are independent of presentation and do not
 load Markview, Documd or Snacks. `render(source_buf, opts)` opens the viewer.

@@ -21,8 +21,12 @@ local function source_context(buf)
   return lines, context
 end
 
+local function vault_root()
+  return (vim.uv.fs_realpath(tostring(Obsidian.dir)) or vim.fs.normalize(tostring(Obsidian.dir))):gsub("/+$", "")
+end
+
 local function base_path(target, source)
-  local root = (vim.uv.fs_realpath(tostring(Obsidian.dir)) or vim.fs.normalize(tostring(Obsidian.dir))):gsub("/+$", "")
+  local root = vault_root()
   local candidates = { vim.fs.joinpath(vim.fs.dirname(source), target), vim.fs.joinpath(root, target) }
   for _, candidate in ipairs(candidates) do
     local real = vim.uv.fs_realpath(candidate)
@@ -140,6 +144,10 @@ function M.refresh(buf, force)
   end
   if not vim.api.nvim_buf_is_valid(state.source) or not vim.api.nvim_buf_is_loaded(state.source) then
     dispose(buf)
+    return
+  end
+  if vault_root() ~= state.root then
+    vim.notify("Bases: active workspace changed; reopen this view to query it", vim.log.levels.WARN)
     return
   end
   ---@type boolean, any, any
@@ -275,8 +283,7 @@ function M.page(buf, delta)
   M.refresh(buf)
 end
 
-local function open_target(target)
-  local root = (vim.uv.fs_realpath(tostring(Obsidian.dir)) or vim.fs.normalize(tostring(Obsidian.dir))):gsub("/+$", "")
+local function open_target(root, target)
   local path = vim.fs.joinpath(root, target.path)
   local candidate = vim.uv.fs_realpath(path) or vim.uv.fs_realpath(path .. ".md")
   if not candidate or candidate:sub(1, #root + 1) ~= root .. "/" then
@@ -311,7 +318,7 @@ function M.open_row(buf)
   for _, cell in ipairs((state.cell_targets or {})[cursor[1]] or {}) do
     if cursor[2] >= cell.first_col and cursor[2] < cell.last_col and #cell.links > 0 then
       if #cell.links == 1 then
-        open_target(cell.links[1])
+        open_target(state.root, cell.links[1])
       else
         vim.ui.select(cell.links, {
           prompt = "Cell link",
@@ -320,7 +327,7 @@ function M.open_row(buf)
           end,
         }, function(link)
           if link and states[buf] then
-            open_target(link)
+            open_target(state.root, link)
           end
         end)
       end
@@ -329,7 +336,7 @@ function M.open_row(buf)
   end
   local target = state.targets[cursor[1]]
   if target then
-    open_target { path = target }
+    open_target(state.root, { path = target })
   end
 end
 
@@ -339,7 +346,12 @@ function M.metadata(buf)
   if not state then
     return nil
   end
-  return { source = state.source, cells = vim.deepcopy(state.cell_targets), rows = vim.deepcopy(state.targets) }
+  return {
+    source = state.source,
+    vault = state.root,
+    cells = vim.deepcopy(state.cell_targets),
+    rows = vim.deepcopy(state.targets),
+  }
 end
 
 function M.select_view(buf)
@@ -396,6 +408,7 @@ function M.open(source, opts)
   local buf = vim.api.nvim_create_buf(false, true)
   local state = {
     source = source,
+    root = vault_root(),
     markview = markview,
     pages = {},
     views = {},
