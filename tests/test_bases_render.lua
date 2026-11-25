@@ -515,4 +515,27 @@ T["linked lists keep surrounding scalar values"] = function()
   eq(true, text:find("false, 7", 1, true) ~= nil)
 end
 
+T["links command metadata follows the visible page and clears for empty results"] = function()
+  vim.api.nvim_buf_set_lines(source, 0, -1, false, {
+    "```base",
+    'filters: type == "task"',
+    "views:",
+    "  - type: table",
+    "    order: [file.name]",
+    "```",
+  })
+  viewer = render.open(source, { page_size = 1 })
+  local first = vim.b[viewer].document_source.links
+  eq(1, #first)
+  eq(true, first[1].link:find("A.md", 1, true) ~= nil)
+  render.page(viewer, 1)
+  local second = vim.b[viewer].document_source.links
+  eq(1, #second)
+  eq(true, second[1].link:find("B.md", 1, true) ~= nil)
+  vim.api.nvim_buf_set_lines(source, 1, 2, false, { 'filters: type == "absent"' })
+  render.refresh(viewer)
+  eq({}, vim.b[viewer].document_source.links)
+  eq(nil, vim.b[source].document_source)
+end
+
 return T

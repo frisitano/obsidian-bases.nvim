@@ -235,7 +235,31 @@ function M.refresh(buf, force)
   vim.bo[buf].modifiable = false
   vim.bo[buf].modified = false
   state.source_rows = source_rows
-  vim.b[buf].document_source = { buffer = state.source, rows = source_rows }
+  local visible_links = {}
+  for row = 1, #output do
+    for _, cell in ipairs(cell_targets[row] or {}) do
+      for _, target in ipairs(cell.links) do
+        local raw = target.raw
+        if not raw then
+          local destination = vim.fs.joinpath(state.root, target.path)
+          destination = require("obsidian.uri").encode(destination, { keep_path_sep = true })
+          if target.fragment then
+            destination = destination
+              .. "#"
+              .. require("obsidian.uri").encode(target.fragment, { keep_path_sep = true })
+          end
+          raw = "[" .. formatter.escape_text(target.display or target.path) .. "](" .. destination .. ")"
+        end
+        visible_links[#visible_links + 1] = {
+          link = raw,
+          display = target.display,
+          source_path = target.source and vim.fs.joinpath(state.root, target.source)
+            or vim.api.nvim_buf_get_name(state.source),
+        }
+      end
+    end
+  end
+  vim.b[buf].document_source = { buffer = state.source, rows = source_rows, links = visible_links }
   vim.api.nvim_buf_clear_namespace(buf, namespace, 0, -1)
   for _, mark in ipairs(marks) do
     vim.api.nvim_buf_set_extmark(buf, namespace, mark.row, mark.col or 0, {
