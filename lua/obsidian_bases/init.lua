@@ -522,6 +522,11 @@ function M.metadata(buf)
   return require("obsidian_bases.render").metadata(buf)
 end
 
+---Optional native Markview on_attach hook, before its source renderer starts.
+function M.on_markview_attach(buf)
+  require("obsidian_bases.auto").consider(buf)
+end
+
 ---Configure the viewer and register its independent command.
 function M.setup(opts)
   defaults = vim.tbl_extend("force", defaults, opts or {})

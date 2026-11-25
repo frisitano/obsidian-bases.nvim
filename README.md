@@ -45,8 +45,10 @@ existing global mappings. Automatic presentation is opt-in through `auto_render`
 From generated table rows this starts at the embed/fence top, without cell mapping.
 Escape returns to the reading view; no save or source rewrite occurs. `q` exposes
 source without immediately reopening a view for that visit. Ordinary notes without
-Bases stay in their original buffer. Configure/loading must precede native Markview
-attachment so its original source does not start a second figure exporter.
+Bases stay in their original buffer. Register this integration before Markview renders the source so it does not
+start a second figure exporter. When loading lazily, invoke
+`on_markview_attach(buf)` after the existing/default native `on_attach` callback;
+this loads the configured Bases integration only for Markdown source attachment.
 
 Enter follows a selected cell's structured link, otherwise opens the row's note.
 Multiple links in one cell use a native selection prompt. Headings and block
