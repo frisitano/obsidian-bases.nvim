@@ -37,9 +37,9 @@ require("obsidian_bases").setup({
 })
 ```
 
-Run `:ObsidianBases render` on a note or `.base`. An accompanying optional
-`:Obsidian render` bridge delegates to this plugin. Nothing changes a user's
-existing global mappings. Automatic presentation is opt-in through `auto_render`
+Run `:ObsidianBases render` on a note or `.base`. Rendering entrypoints belong
+to this plugin; no `Obsidian render` bridge is required in obsidian.nvim. Nothing
+changes a user's existing global mappings. Automatic presentation is opt-in through `auto_render`
 (default false). Normal mode shows the whole rendered note in the same window;
 `i/I/a/A/o/O/c/C/s/S/R` return to the actual source before executing the edit.
 From generated table rows this starts at the embed/fence top, without cell mapping.
