@@ -88,3 +88,9 @@ note; `file.name` links to that entry. Markview receives ordinary Markdown links
 full navigation metadata survives label truncation. Zero-row views show an
 explicit empty state instead of a header-only Markdown table. Computed links are
 not added to the containing note's authored links or backlinks.
+
+`:Obsidian links` in a reading view includes the current visible page's table
+links alongside authored links. Table entries are labelled separately and retain
+the result entry context for relative navigation. Paging, changing views, and
+refreshing replace this list; empty results expose no stale table entries. These
+links are not added to authored links, the metadata index, or backlinks.
