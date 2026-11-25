@@ -134,6 +134,9 @@ local function dispose(buf)
     pcall(vim.api.nvim_buf_clear_namespace, buf, namespace, 0, -1)
   end
   pcall(vim.api.nvim_del_augroup_by_id, state.group)
+  if state.on_close then
+    state.on_close()
+  end
 end
 M.detach = dispose
 
@@ -168,7 +171,9 @@ function M.refresh(buf, force)
     source_rows[#output] = source_row or 0
   end
   local next_row = 0
+  state.block_starts = {}
   for index, block in ipairs(blocks) do
+    state.block_starts[index] = block.first + 1
     if block.path then
       state.base_paths[block.path] = true
     end
@@ -229,6 +234,7 @@ function M.refresh(buf, force)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, output)
   vim.bo[buf].modifiable = false
   vim.bo[buf].modified = false
+  state.source_rows = source_rows
   vim.b[buf].document_source = { buffer = state.source, rows = source_rows }
   vim.api.nvim_buf_clear_namespace(buf, namespace, 0, -1)
   for _, mark in ipairs(marks) do
@@ -309,6 +315,28 @@ local function open_target(root, target)
   end
 end
 
+---Return to authored source; generated table rows land at their embed/fence start.
+function M.edit(buf, command)
+  local state = states[buf]
+  if not state or not vim.api.nvim_buf_is_loaded(state.source) then
+    return
+  end
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local row = (state.source_rows or {})[cursor[1]] or 0
+  local generated = row == 0
+  if generated then
+    row = (state.block_starts or {})[state.row_blocks[cursor[1]]] or 1
+  end
+  row = math.floor(row)
+  local text = vim.api.nvim_buf_get_lines(state.source, row - 1, row, false)[1] or ""
+  require("obsidian_bases.auto").pause(state.source)
+  vim.api.nvim_set_current_buf(state.source)
+  vim.api.nvim_win_set_cursor(0, { row, generated and 0 or math.min(cursor[2], #text) })
+  if command and command ~= "" then
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(command, true, false, true), "in", false)
+  end
+end
+
 function M.open_row(buf)
   local state = states[buf]
   if not state then
@@ -337,6 +365,23 @@ function M.open_row(buf)
   local target = state.targets[cursor[1]]
   if target then
     open_target(state.root, { path = target })
+  elseif (state.source_rows or {})[cursor[1]] and state.source_rows[cursor[1]] > 0 then
+    -- Native link resolution must see the original file URI and cursor context.
+    M.edit(buf)
+    require "obsidian.commands.follow_link" {
+      args = "",
+      fargs = {},
+      bang = false,
+      line1 = cursor[1],
+      line2 = cursor[1],
+      range = 0,
+      count = 0,
+      mods = "",
+      smods = {},
+      name = "Obsidian",
+      reg = "",
+      nargs = "?",
+    }
   end
 end
 
@@ -408,6 +453,7 @@ function M.open(source, opts)
   local buf = vim.api.nvim_create_buf(false, true)
   local state = {
     source = source,
+    on_close = opts.on_close,
     root = vault_root(),
     markview = markview,
     pages = {},
@@ -422,6 +468,10 @@ function M.open(source, opts)
   }
   states[buf] = state
   vim.bo[buf].buftype, vim.bo[buf].bufhidden, vim.bo[buf].swapfile = "nofile", "wipe", false
+  vim.api.nvim_buf_set_name(
+    buf,
+    "obsidian-bases://" .. buf .. "/" .. vim.fs.basename(vim.api.nvim_buf_get_name(source))
+  )
   vim.bo[buf].filetype = state.markview and "markdown" or "obsidian-bases"
   vim.api.nvim_set_hl(0, "ObsidianBasesHeader", { default = true, link = "Title" })
   local function map(key, callback, desc)
@@ -443,10 +493,16 @@ function M.open(source, opts)
     M.select_view(buf)
   end, "Choose Bases view")
   map("q", function()
-    if vim.api.nvim_buf_is_valid(source) then
-      vim.api.nvim_set_current_buf(source)
-    end
+    M.edit(buf)
   end, "Return to source")
+  map("gx", function()
+    M.open_row(buf)
+  end, "Follow source link")
+  for _, key in ipairs { "i", "I", "a", "A", "o", "O", "c", "C", "s", "S", "R" } do
+    map(key, function()
+      M.edit(buf, key)
+    end, "Edit original source")
+  end
   state.unregister = require("obsidian.lsp.watchfiles").register_handler(function()
     queue(buf)
   end)
