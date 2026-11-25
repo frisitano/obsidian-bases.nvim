@@ -20,6 +20,25 @@ end
 
 local function links(value, out, seen)
   out, seen = out or {}, seen or {}
+  if type(value) == "string" then
+    local Document = require "obsidian.parse.document"
+    local document = Document.parse { value }
+    for _, ref in ipairs(require("obsidian.parse.refs").extract(value, { row = 0, lexical = true })) do
+      if
+        (ref.kind == "wiki" or ref.kind == "markdown" or ref.kind == "autolink")
+        and not document:intersects(ref.range, Document.INLINE_EXCLUSIONS)
+        and not document:intersects(ref.range, Document.COMMENTS)
+      then
+        out[#out + 1] = {
+          path = ref.target,
+          fragment = ref.block and ("^" .. ref.block) or ref.anchor,
+          display = ref.label or ref.target,
+          raw = ref.raw,
+        }
+      end
+    end
+    return out
+  end
   if type(value) ~= "table" or seen[value] then
     return out
   end
@@ -42,6 +61,69 @@ end
 
 M.escape_text = escaped
 
+-- Link syntax is a presentation concern; raw property values keep their query type.
+local function linked_cell(value, width, targets)
+  if #targets == 0 then
+    return escaped(cell(value, width))
+  end
+  local segments = {}
+  if type(value) == "string" and targets[1].raw then
+    local offset = 1
+    for _, target in ipairs(targets) do
+      local first, last = value:find(target.raw, offset, true)
+      if first and last then
+        segments[#segments + 1] = { text = value:sub(offset, first - 1) }
+        segments[#segments + 1] = { text = target.display, target = target }
+        offset = last + 1
+      end
+    end
+    segments[#segments + 1] = { text = value:sub(offset) }
+  else
+    for i, target in ipairs(targets) do
+      if i > 1 then
+        segments[#segments + 1] = { text = ", " }
+      end
+      segments[#segments + 1] = { text = target.display, target = target }
+    end
+  end
+  local parts, remaining = {}, width
+  for _, segment in ipairs(segments) do
+    if remaining <= 0 then
+      break
+    end
+    local label = cell(segment.text, remaining):gsub("%s+$", "")
+    -- Preserve authored spacing between links and surrounding prose.
+    if vim.fn.strdisplaywidth(segment.text) <= remaining then
+      label = segment.text:gsub("[%z\1-\31\127]", " ")
+    end
+    local target = segment.target
+    if target then
+      local href = require("obsidian.uri").encode(target.path, { keep_path_sep = true })
+      if target.fragment then
+        href = href .. "#" .. require("obsidian.uri").encode(target.fragment, { keep_path_sep = true })
+      end
+      parts[#parts + 1] = "[" .. escaped(label) .. "](" .. href .. ")"
+    else
+      parts[#parts + 1] = escaped(label)
+    end
+    remaining = remaining - vim.fn.strdisplaywidth(label)
+  end
+  return table.concat(parts) .. string.rep(" ", math.max(0, remaining))
+end
+
+local function cell_links(value, origin, column)
+  local targets = links(value)
+  if column == "file.name" and origin and #targets == 0 then
+    targets[1] = { path = origin, display = values.text(value) }
+  end
+  for _, target in ipairs(targets) do
+    if target.raw then
+      target.source = origin
+    end
+  end
+  return targets
+end
+
 ---Bound output independently of query cardinality; no source text is modified.
 function M.format(result, opts)
   opts = opts or {}
@@ -58,6 +140,15 @@ function M.format(result, opts)
     if (result.summaries or {})[name] ~= nil then
       summary[i] = ((result.summary_names or {})[name] or "Summary") .. ": " .. values.text(result.summaries[name])
     end
+  end
+  if count == 0 then
+    local empty = { (result.view or "Base") .. " — 0 rows", "No matching notes" }
+    for i in ipairs(result.columns) do
+      if summary[i] then
+        empty[#empty + 1] = (result.labels or result.columns)[i] .. " · " .. summary[i] .. " · all 0 rows"
+      end
+    end
+    return { lines = empty, highlights = {}, targets = {}, cell_targets = {}, page = 1, pages = 1 }
   end
   local widths = {}
   for i, name in ipairs(result.labels or result.columns) do
@@ -94,7 +185,7 @@ function M.format(result, opts)
       highlights[#highlights + 1] = { row = #lines - 1, group = group }
     end
   end
-  local function cells(items, capture)
+  local function cells(items, capture, origin)
     local out = {}
     for i, width in ipairs(widths) do
       out[i] = " " .. cell(items[i], width) .. " "
@@ -102,7 +193,8 @@ function M.format(result, opts)
     if capture then
       local col, metadata = #"│", {}
       for i, text in ipairs(out) do
-        metadata[i] = { first_col = col, last_col = col + #text, links = links(items[i]) }
+        metadata[i] =
+          { first_col = col, last_col = col + #text, links = cell_links(items[i], origin, result.columns[i]) }
         if #metadata[i].links > 0 then
           highlights[#highlights + 1] = { row = #lines, col = col, end_col = col + #text, group = "Underlined" }
         end
@@ -140,7 +232,7 @@ function M.format(result, opts)
         line(border("├", "┬", "┤"), "Comment")
       end
     end
-    line(cells(result.rows[i].values, true))
+    line(cells(result.rows[i].values, true, result.rows[i].path))
     targets[#lines] = result.rows[i].path
   end
   if count == 0 then
@@ -187,12 +279,13 @@ function M.markdown(result, opts)
   local function add(text)
     lines[#lines + 1] = text:gsub("[%z\1-\31\127]", " ")
   end
-  local function row(items, capture)
+  local function row(items, capture, origin)
     local parts, metadata, col = {}, {}, 1
     for i = 1, #result.columns do
-      local text = " " .. escaped(cell(items[i], widths[i])) .. " "
+      local destinations = capture and cell_links(items[i], origin, result.columns[i]) or {}
+      local text = " " .. linked_cell(items[i], widths[i], destinations) .. " "
       parts[i] = text
-      metadata[i] = { first_col = col, last_col = col + #text, links = capture and links(items[i]) or {} }
+      metadata[i] = { first_col = col, last_col = col + #text, links = destinations }
       col = col + #text + 1
     end
     add("|" .. table.concat(parts, "|") .. "|")
@@ -222,7 +315,7 @@ function M.markdown(result, opts)
     "### " .. escaped(result.view or "Base") .. string.format(" — %d rows · page %d/%d", #result.rows, page, pages)
   )
   add ""
-  if #(result.groups or {}) == 0 then
+  if #result.rows > 0 and #(result.groups or {}) == 0 then
     header()
   end
   for i = first, last do
@@ -234,7 +327,7 @@ function M.markdown(result, opts)
         header()
       end
     end
-    row(result.rows[i].values, true)
+    row(result.rows[i].values, true, result.rows[i].path)
     targets[#lines] = result.rows[i].path
   end
   if #result.rows == 0 then
@@ -245,8 +338,16 @@ function M.markdown(result, opts)
     add ""
     add("#### Summary · all " .. #result.rows .. " rows")
     add ""
-    header()
-    row(summary)
+    if #result.rows > 0 then
+      header()
+      row(summary)
+    else
+      for i in ipairs(result.columns) do
+        if summary[i] then
+          add(escaped((result.labels or result.columns)[i] .. " · " .. summary[i]))
+        end
+      end
+    end
   end
   -- Markview may place the closing table border on the following physical line.
   add ""

@@ -79,3 +79,12 @@ speed guarantee; queries remain synchronous and can block the editor.
 
 Apache-2.0, with source adapted from obsidian.nvim. Penlight and LuaFileSystem are
 external MIT dependencies; retain their notices if distributing their source.
+
+Property wikilinks, Markdown links, and links inside lists retain navigation
+metadata without changing their query value types. Enter on a linked cell follows
+its target (or offers all targets when there are several), including aliases and
+heading/block fragments. Relative property links resolve from the result entry's
+note; `file.name` links to that entry. Markview receives ordinary Markdown links;
+full navigation metadata survives label truncation. Zero-row views show an
+explicit empty state instead of a header-only Markdown table. Computed links are
+not added to the containing note's authored links or backlinks.

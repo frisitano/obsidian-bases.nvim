@@ -290,6 +290,12 @@ function M.page(buf, delta)
 end
 
 local function open_target(root, target)
+  if target.raw and target.source then
+    local origin = vim.fn.bufadd(vim.fs.joinpath(root, target.source))
+    vim.fn.bufload(origin)
+    require("obsidian.actions").follow_link(target.raw, { bufnr = origin })
+    return
+  end
   local path = vim.fs.joinpath(root, target.path)
   local candidate = vim.uv.fs_realpath(path) or vim.uv.fs_realpath(path .. ".md")
   if not candidate or candidate:sub(1, #root + 1) ~= root .. "/" then
