@@ -403,4 +403,116 @@ T["workspace changes cannot redirect a snapshot row into another vault"] = funct
   assert(ok, err)
 end
 
+T["empty markdown results have no incomplete header table"] = function()
+  local formatted = require("obsidian_bases.table").format({ columns = { "x" }, rows = {} }, { markdown = true })
+  local text = table.concat(formatted.lines, "\n")
+  eq(true, text:find("No matching notes", 1, true) ~= nil)
+  eq(false, text:find("|", 1, true) ~= nil)
+  eq({}, formatted.targets)
+end
+
+T["empty plain results retain the complete empty message"] = function()
+  local formatted = require("obsidian_bases.table").format({ columns = { "x" }, rows = {} }, {})
+  eq(true, table.concat(formatted.lines, "\n"):find("No matching notes", 1, true) ~= nil)
+end
+
+T["raw cell links retain targets aliases fragments and entry source"] = function()
+  local formatted = require("obsidian_bases.table").format({
+    columns = { "links" },
+    rows = { { path = "Folder/Entry.md", values = { "[[../Target#Heading|Alias]] and [[Other#^block]]" } } },
+  }, { markdown = true, max_width = 12 })
+  local found
+  for _, cells in pairs(formatted.cell_targets) do
+    found = cells[1].links
+  end
+  eq(2, #found)
+  eq("../Target", found[1].path)
+  eq("Heading", found[1].fragment)
+  eq("Alias", found[1].display)
+  eq("Folder/Entry.md", found[1].source)
+  eq("^block", found[2].fragment)
+  eq(true, table.concat(formatted.lines, "\n"):find("[Alias](../Target#Heading)", 1, true) ~= nil)
+end
+
+T["code and comments do not become cell links"] = function()
+  local formatted = require("obsidian_bases.table").format({
+    columns = { "links" },
+    rows = { { path = "Entry.md", values = { "`[[Code]]` <!-- [[Comment]] -->" } } },
+  }, { markdown = true })
+  for _, cells in pairs(formatted.cell_targets) do
+    eq({}, cells[1].links)
+  end
+end
+
+T["file names expose row links without changing query values"] = function()
+  local formatted = require("obsidian_bases.table").format({
+    columns = { "file.name" },
+    rows = { { path = "Folder/Entry.md", values = { "Entry" } } },
+  }, { markdown = true })
+  for _, cells in pairs(formatted.cell_targets) do
+    eq("Folder/Entry.md", cells[1].links[1].path)
+  end
+  eq(true, table.concat(formatted.lines, "\n"):find("[Entry](Folder/Entry.md)", 1, true) ~= nil)
+end
+
+T["empty summaries keep their all-zero-rows scope"] = function()
+  for _, markdown in ipairs { false, true } do
+    local formatted = require("obsidian_bases.table").format({
+      columns = { "effort" },
+      rows = {},
+      summaries = { effort = 0 },
+      summary_names = { effort = "Sum" },
+    }, { markdown = markdown, max_width = 4 })
+    local text = table.concat(formatted.lines, "\n")
+    eq(true, text:find("No matching notes", 1, true) ~= nil)
+    eq(true, text:find("Sum: 0", 1, true) ~= nil)
+    eq(true, text:find("all 0 rows", 1, true) ~= nil)
+    eq({}, formatted.targets)
+  end
+end
+
+T["property cell navigation delegates to native actions with the entry buffer"] = function()
+  vim.api.nvim_buf_set_lines(source, 0, -1, false, {
+    "```base",
+    'filters: file.name == "A"',
+    "formulas:",
+    "  related: '\"[[B#Heading|Related]]\"'",
+    "views:",
+    "  - type: table",
+    "    order: [formula.related]",
+    "```",
+  })
+  viewer = render.open(source)
+  local metadata = render.metadata(viewer)
+  local row, cell
+  for line, cells in pairs(metadata.cells) do
+    row, cell = line, cells[1]
+  end
+  eq("A.md", cell.links[1].source)
+  local actions = require "obsidian.actions"
+  local prior = actions.follow_link
+  local opened
+  actions.follow_link = function(raw, opts)
+    opened = { raw, vim.api.nvim_buf_get_name(opts.bufnr) }
+  end
+  local ok, err = pcall(function()
+    vim.api.nvim_win_set_cursor(0, { row, cell.first_col })
+    render.open_row(viewer)
+  end)
+  actions.follow_link = prior
+  assert(ok, err)
+  eq({ "[[B#Heading|Related]]", tostring(dir / "A.md") }, opened)
+end
+
+T["linked lists keep surrounding scalar values"] = function()
+  local formatted = require("obsidian_bases.table").format({
+    columns = { "values" },
+    rows = { { path = "Entry.md", values = { { "before", "[[Target|Alias]]", false, 7 } } } },
+  }, { markdown = true, max_width = 32 })
+  local text = table.concat(formatted.lines, "\n")
+  eq(true, text:find("before", 1, true) ~= nil)
+  eq(true, text:find("[Alias](Target)", 1, true) ~= nil)
+  eq(true, text:find("false, 7", 1, true) ~= nil)
+end
+
 return T
