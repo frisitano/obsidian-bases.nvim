@@ -26,7 +26,17 @@ The plain renderer styles real lines with extmarks. Optional Markview renders ge
 | Tab | Choose a saved, named view for the table under the cursor |
 | `]b` / `[b` | Next / previous page of that table |
 | `r` | Requery and refresh |
-| `q` | Return to the original source buffer |
+| `q` | Return to the original source buffer for this visit |
+| `i/I/a/A/o/O/c/C/s/S/R` | Execute editing in the original source; table rows use the embed/fence start |
+
+With `auto_render=true`, normal file/window events open this whole-note reading
+view automatically for supported Base constructs in the active vault. The cache
+readiness callback is cancelled logically after navigation/vault changes and never
+steals another window. Generated buffers cannot recursively become sources. Editing
+returns to the real file at the embed/fence top (or the corresponding authored
+line); Escape restores reading mode. There is no automatic save or manufactured
+undo history. Ordinary authored links use the original note URI for native link
+resolution.
 
 The source text, modified flag and unsaved changes are preserved. The rendered
 buffer is read-only and not written to disk. There are at most 20 rows per page
@@ -34,7 +44,7 @@ by default, capped at 100; cells truncate at 32 display columns by default. Grou
 headings appear as bordered full-width rows. Summary footers name the aggregation
 and explicitly describe all result rows across pages, rather than just the visible
 page. Enter opens the note to read full truncated values. Display names become
-column headers. There is no automatic switch of a user's existing renderer/keymap.
+column headers. Automatic reading is optional (`auto_render`, default false), with no global editing mappings changed.
 
 The Lua entry is `require("obsidian_bases.render").open(bufnr, opts)`, with optional
 `page_size` and `max_width`. No live plugin/configuration is activated by this

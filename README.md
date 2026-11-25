@@ -18,8 +18,8 @@ full Desktop Bases compatibility or a cell editor.
 The obsidian.nvim prerequisite changes preserve nested YAML metadata and dotted/path
 keys, advance cache generations on replacement, expose creation timestamps and
 invalidate older cache indexes. The tested prerequisite source is obsidian.nvim commit
-`fa6192e4691453ac6c944f8751ccf0a9dd745956` in the accompanying development checkout;
-this is not a claim that the commit has been published or installed.
+`c9fef5adcf80c7a2fa69b927bcaf5876a9ebf3d5` in the public frisitano/obsidian.nvim
+fork (the sanitized cache/parser prerequisite source).
 The plugin consumes `obsidian.cache`, `obsidian.yaml`, `obsidian.date`, note/Markdown
 parsing, note opening and watchfile APIs directly. These internal API dependencies
 are explicit; arbitrary obsidian.nvim versions are not promised compatible.
@@ -30,6 +30,7 @@ Install the plugin and its required dependencies, then configure obsidian.nvim f
 
 ```lua
 require("obsidian_bases").setup({
+  auto_render = true, -- optional; automatic same-window reading view for notes with Bases
   renderer = "auto", -- Markview when available; otherwise plain. Also: "plain", "markview".
   page_size = 20,
   max_width = 32,
@@ -38,7 +39,16 @@ require("obsidian_bases").setup({
 
 Run `:ObsidianBases render` on a note or `.base`. An accompanying optional
 `:Obsidian render` bridge delegates to this plugin. Nothing changes a user's
-existing mappings or enables automatic rendering when files open.
+existing global mappings. Automatic presentation is opt-in through `auto_render`
+(default false). Normal mode shows the whole rendered note in the same window;
+`i/I/a/A/o/O/c/C/s/S/R` return to the actual source before executing the edit.
+From generated table rows this starts at the embed/fence top, without cell mapping.
+Escape returns to the reading view; no save or source rewrite occurs. `q` exposes
+source without immediately reopening a view for that visit. Ordinary notes without
+Bases stay in their original buffer. Register this integration before Markview renders the source so it does not
+start a second figure exporter. When loading lazily, invoke
+`on_markview_attach(buf)` after the existing/default native `on_attach` callback;
+this loads the configured Bases integration only for Markdown source attachment.
 
 Enter follows a selected cell's structured link, otherwise opens the row's note.
 Multiple links in one cell use a native selection prompt. Headings and block
