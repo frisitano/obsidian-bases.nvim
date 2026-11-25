@@ -490,7 +490,8 @@ T["property cell navigation delegates to native actions with the entry buffer"] 
   end
   eq("A.md", cell.links[1].source)
   local actions = require "obsidian.actions"
-  local prior, opened = actions.follow_link
+  local prior = actions.follow_link
+  local opened
   actions.follow_link = function(raw, opts)
     opened = { raw, vim.api.nvim_buf_get_name(opts.bufnr) }
   end
@@ -501,6 +502,17 @@ T["property cell navigation delegates to native actions with the entry buffer"] 
   actions.follow_link = prior
   assert(ok, err)
   eq({ "[[B#Heading|Related]]", tostring(dir / "A.md") }, opened)
+end
+
+T["linked lists keep surrounding scalar values"] = function()
+  local formatted = require("obsidian_bases.table").format({
+    columns = { "values" },
+    rows = { { path = "Entry.md", values = { { "before", "[[Target|Alias]]", false, 7 } } } },
+  }, { markdown = true, max_width = 32 })
+  local text = table.concat(formatted.lines, "\n")
+  eq(true, text:find("before", 1, true) ~= nil)
+  eq(true, text:find("[Alias](Target)", 1, true) ~= nil)
+  eq(true, text:find("false, 7", 1, true) ~= nil)
 end
 
 return T

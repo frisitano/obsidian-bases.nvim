@@ -66,26 +66,44 @@ local function linked_cell(value, width, targets)
   if #targets == 0 then
     return escaped(cell(value, width))
   end
-  local segments = {}
-  if type(value) == "string" and targets[1].raw then
-    local offset = 1
-    for _, target in ipairs(targets) do
-      local first, last = value:find(target.raw, offset, true)
-      if first and last then
-        segments[#segments + 1] = { text = value:sub(offset, first - 1) }
-        segments[#segments + 1] = { text = target.display, target = target }
-        offset = last + 1
+  local segments, seen = {}, {}
+  local function append(item, destinations)
+    local kind = values.kind(item)
+    if type(item) == "string" and destinations[1] and destinations[1].raw then
+      local offset = 1
+      for _, target in ipairs(destinations) do
+        local first, last = item:find(target.raw, offset, true)
+        if first and last then
+          segments[#segments + 1] = { text = item:sub(offset, first - 1) }
+          segments[#segments + 1] = { text = target.display, target = target }
+          offset = last + 1
+        end
       end
-    end
-    segments[#segments + 1] = { text = value:sub(offset) }
-  else
-    for i, target in ipairs(targets) do
-      if i > 1 then
-        segments[#segments + 1] = { text = ", " }
+      segments[#segments + 1] = { text = item:sub(offset) }
+    elseif kind == "list" or kind == "object" then
+      if seen[item] then
+        return
       end
-      segments[#segments + 1] = { text = target.display, target = target }
+      seen[item] = true
+      segments[#segments + 1] = { text = kind == "list" and "[" or "{" }
+      local first = true
+      for key, nested in pairs(item) do
+        if not first then
+          segments[#segments + 1] = { text = ", " }
+        end
+        first = false
+        if kind == "object" then
+          segments[#segments + 1] = { text = tostring(key) .. ": " }
+        end
+        append(nested, links(nested))
+      end
+      segments[#segments + 1] = { text = kind == "list" and "]" or "}" }
+      seen[item] = nil
+    else
+      segments[#segments + 1] = { text = values.text(item), target = destinations[1] }
     end
   end
+  append(value, targets)
   local parts, remaining = {}, width
   for _, segment in ipairs(segments) do
     if remaining <= 0 then
