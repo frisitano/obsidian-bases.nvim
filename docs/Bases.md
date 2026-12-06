@@ -5,6 +5,8 @@ tags:
   - queries
 ---
 
+<!-- Generated from source/Bases.md by make docs. Edit the source. -->
+
 # Bases queries and reading views
 
 Build a table from your notes with Bases-style YAML, then navigate its results
@@ -136,6 +138,8 @@ source-aware reading buffer. Markview is an optional presentation layer.
 
 ![Runtime dependencies and ownership](images/bases-dependencies.png)
 
+[Scalable SVG](images/bases-dependencies.svg)
+
 A query validates the definition and selected view, parses expression ASTs,
 filters cached row references, evaluates formulas/projections, applies grouping,
 sorting and limits, then builds detached results and summaries. The expression
@@ -144,14 +148,30 @@ Penlight receives trusted filter closures and constant field names.
 
 ![Definition and cache to query results](images/bases-query-pipeline.png)
 
+[Scalable SVG](images/bases-query-pipeline.svg)
+
 The source buffer and generated reading buffer have separate lifecycles. Source
 mappings carry editing/navigation back to the file, while refresh rebuilds the
 scratch result from the current source and cache generation.
 
 ![Source and reading-view lifecycle](images/bases-reading-view.png)
 
-[Editable docu.md diagram sources and source map](design/Bases.md) accompany the
-exported images. SVG versions are linked from that document.
+[Scalable SVG](images/bases-reading-view.svg)
+
+### Module map
+
+| Module | Responsibility |
+| --- | --- |
+| [init.lua](../lua/obsidian_bases/init.lua) | YAML/view validation, cache adaptation, query orchestration and detached results. |
+| [expression.lua](../lua/obsidian_bases/expression.lua) | Expression parsing/evaluation facade and value semantics. |
+| [tokenizer.lua](../lua/obsidian_bases/expression/tokenizer.lua) | Tokenization and input bounds. |
+| [parser.lua](../lua/obsidian_bases/expression/parser.lua) | Operator precedence and AST construction. |
+| [evaluator.lua](../lua/obsidian_bases/expression/evaluator.lua) | Bounded AST evaluation, formula memoization and locals. |
+| [functions.lua](../lua/obsidian_bases/functions.lua) | Callable allowlist and explicit typed values. |
+| [summary.lua](../lua/obsidian_bases/summary.lua) | Built-in and custom column aggregation. |
+| [render.lua](../lua/obsidian_bases/render.lua) | Real buffer rows, navigation, reference paths, refresh and cleanup. |
+| [table.lua](../lua/obsidian_bases/table.lua) | Display-cell sizing and table lines. |
+| [auto.lua](../lua/obsidian_bases/auto.lua) | Verified automatic attachment and source/reading transitions. |
 
 ## Markview attachment
 

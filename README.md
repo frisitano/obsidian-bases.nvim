@@ -147,6 +147,14 @@ Its implementation separates [tokenization](lua/obsidian_bases/expression/tokeni
 [evaluation](lua/obsidian_bases/expression/evaluator.lua), with shared operator
 precedence and structured errors. Run StyLua, Selene, typos and EmmyLua explicitly as development checks.
 
+### Documentation
+
+Edit the full guide in [docs/source/Bases.md](docs/source/Bases.md), then run
+`make docs` with Python 3, `documd` 6.0.0 and FFmpeg available on PATH. The command renders the
+figures and generates [docs/Bases.md](docs/Bases.md) for GitHub, with PNG previews
+and scalable SVG links. Commit the source, generated Markdown and figures
+together.
+
 ## License
 
 [Apache-2.0](LICENSE), with source adapted from obsidian.nvim. Penlight and
