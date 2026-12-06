@@ -1,0 +1,35 @@
+{
+  "runtime": {
+    "version": "LuaJIT",
+    "requirePattern": [
+      "?.lua",
+      "?/init.lua",
+      "lua/?.lua",
+      "lua/?/init.lua",
+      "?/lua/?.lua",
+      "?/lua/?/init.lua"
+    ]
+  },
+  "diagnostics": {
+    "disable": [
+      "unnecessary-if"
+    ]
+  },
+  "strict": {
+    "typeCall": true,
+    "arrayIndex": true
+  },
+  "workspace": {
+    "checkThirdParty": false,
+    "library": [
+      "$VIMRUNTIME",
+      ".emmy",
+      "deps/obsidian.nvim/lua",
+      "deps/obsidian.nvim/.emmy"
+    ],
+    "ignoreGlobs": [
+      "tests/test_*.lua",
+      "obsidian/lib/glob.lua"
+    ]
+  }
+}
