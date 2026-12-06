@@ -37,36 +37,38 @@ def render(source):
     images = output.parent / "images"
     text = source.read_text()
     figures = list(FIGURE.finditer(text))
-    if not figures:
-        raise ValueError(f"No named docu.md figures found in {source}")
+    diagram_count = len(re.findall(r"^```(?:plantuml|puml|vega|vega-lite|echarts|infographic)\b", text, re.M))
+    if diagram_count != len(figures):
+        raise ValueError("Every diagram block needs a named figure marker")
     names = [figure[1] for figure in figures]
     if len(names) != len(set(names)):
         raise ValueError("Each figure needs a unique name")
     rendered = {}
-    with tempfile.TemporaryDirectory(dir=os.environ.get("AGENT_TMPDIR")) as temp:
-        assets = Path(temp) / "svg"
-        subprocess.run(["documd", str(source), "--assets", str(assets),
-                        "--kind", "diagrams", "--format", "svg"], check=True)
-        png_assets = Path(temp) / "png"
-        subprocess.run(["documd", str(source), "--assets", str(png_assets),
-                        "--kind", "diagrams", "--format", "png"], check=True)
-        files = sorted(assets.glob("*.svg"))
-        png_files = sorted(png_assets.glob("*.png"))
-        if len(files) != len(figures) or len(png_files) != len(figures):
-            raise ValueError("Every diagram block needs a named figure marker")
-        for name, asset, png_asset in zip(names, files, png_files):
-            rendered[name, "svg"] = asset.read_bytes()
-            width, height = struct.unpack(">II", png_asset.read_bytes()[16:24])
-            size = f"{width}x{height}"
-            png = Path(temp) / f"{name}.png"
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
-                            f"color=c=white:s={size}", "-i", str(png_asset),
-                            "-filter_complex", "[0:v][1:v]overlay=shortest=1:format=auto,format=rgb24",
-                            "-frames:v", "1", str(png)], check=True)
-            rendered[name, "png"] = png.read_bytes()
-        images.mkdir(exist_ok=True)
-        for (name, kind), data in rendered.items():
-            (images / f"{name}.{kind}").write_bytes(data)
+    if figures:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("AGENT_TMPDIR")) as temp:
+            assets = Path(temp) / "svg"
+            subprocess.run(["documd", str(source), "--assets", str(assets),
+                            "--kind", "diagrams", "--format", "svg"], check=True)
+            png_assets = Path(temp) / "png"
+            subprocess.run(["documd", str(source), "--assets", str(png_assets),
+                            "--kind", "diagrams", "--format", "png"], check=True)
+            files = sorted(assets.glob("*.svg"))
+            png_files = sorted(png_assets.glob("*.png"))
+            if len(files) != len(figures) or len(png_files) != len(figures):
+                raise ValueError("Every diagram block needs a named figure marker")
+            for name, asset, png_asset in zip(names, files, png_files):
+                rendered[name, "svg"] = asset.read_bytes()
+                width, height = struct.unpack(">II", png_asset.read_bytes()[16:24])
+                size = f"{width}x{height}"
+                png = Path(temp) / f"{name}.png"
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                                f"color=c=white:s={size}", "-i", str(png_asset),
+                                "-filter_complex", "[0:v][1:v]overlay=shortest=1:format=auto,format=rgb24",
+                                "-frames:v", "1", str(png)], check=True)
+                rendered[name, "png"] = png.read_bytes()
+            images.mkdir(exist_ok=True)
+            for (name, kind), data in rendered.items():
+                (images / f"{name}.{kind}").write_bytes(data)
 
     # Rebase authored links before introducing output-relative figure links.
     text = rebase_links(text, source, output)
